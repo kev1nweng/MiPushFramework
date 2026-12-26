@@ -94,8 +94,10 @@
     <string name="settings_debug_mode">Enable debug mode</string>
     <string name="settings_debug_mode_summary">Display the debug button in the notification, print full log</string>
     <string name="settings_show_all_events">Display all events</string>
-    <string name="settings_start_foreground_service">Keep MiPush alive</string>
-    <string name="settings_start_foreground_service_summary">show a foreground notification to keep alive, you can hide it by disable notification channel</string>
+    <string name="settings_keep_alive_listener">Keep MiPush alive (notification access)</string>
+    <string name="settings_keep_alive_listener_summary">Recommended. Uses notification access to keep the system from freezing the push service, without showing a notification. Does not receive any notifications.</string>
+    <string name="settings_start_foreground_service">Keep MiPush alive (foreground notification)</string>
+    <string name="settings_start_foreground_service_summary">Fallback if notification access does not work: show a foreground notification to keep alive, you can hide it by disable notification channel</string>
     <string name="settings_alarm_schedule_policy">Idle alarm policy</string>
     <string name="settings_alarm_schedule_exact">Exact wake-up is available for the most reliable delivery.</string>
     <string name="settings_alarm_schedule_inexact">Using the power-saving inexact fallback. Tap to review exact-alarm access.</string>

@@ -17,24 +17,33 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.catchingnow.icebox.sdk_client.IceBox
 import com.xiaomi.xmsf.R
 import com.xiaomi.xmsf.SettingUtils
 import com.xiaomi.xmsf.utils.ConfigCenter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.trumeet.common.utils.Utils
 import top.trumeet.mipushframework.component.MiuixPageScaffold
 import top.trumeet.mipushframework.component.SettingsGroup
 import top.trumeet.mipushframework.component.SettingsItem
+import top.trumeet.mipushframework.utils.KeepAliveListenerController
 import top.trumeet.ui.theme.Theme
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -100,6 +109,7 @@ fun ConfigurationsBlock() {
             key = "ShowAllEvents",
             defaultValue = false,
         )
+        KeepAliveListenerItem()
         SettingsItem(
             title = stringResource(R.string.settings_start_foreground_service),
             summary = stringResource(R.string.settings_start_foreground_service_summary),
@@ -144,6 +154,37 @@ fun ConfigurationsBlock() {
                     } catch (ignored: Exception) {}
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun KeepAliveListenerItem() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var enabled by remember { mutableStateOf(KeepAliveListenerController.isEnabled(context)) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                enabled = KeepAliveListenerController.isEnabled(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    SettingsItem(
+        title = stringResource(R.string.settings_keep_alive_listener),
+        summary = stringResource(R.string.settings_keep_alive_listener_summary),
+        checked = enabled,
+    ) {
+        scope.launch {
+            val changed = withContext(Dispatchers.IO) {
+                KeepAliveListenerController.setEnabled(context, !enabled)
+            }
+            if (changed) enabled = !enabled else KeepAliveListenerController.openSettings(context)
         }
     }
 }

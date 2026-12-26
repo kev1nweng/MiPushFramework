@@ -60,7 +60,7 @@
 
 * 前往 [Releases](https://github.com/MiPushFramework/MiPushFramework/releases) 或 [Test CI](https://github.com/NihilityT/MiPushFramework/actions/workflows/test_ci.yml)，下载最新的 APK 并安装。
 * 跟着向导进行设置
-* 可选：开启高级配置中的 推送服务保活 选项
+* 建议：开启高级配置中的 推送服务保活（通知使用权）。不开启时，推送服务可能被系统冻结，从而收不到消息
 
 ### 常见问题
 

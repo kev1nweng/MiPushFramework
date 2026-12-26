@@ -21,6 +21,8 @@ public class ManifestComponentContractTest {
     private static final String PUSH_SERVICE = "com.xiaomi.push.service.XMPushService";
     private static final String PUSH_RECEIVER =
             "com.xiaomi.xmsf.push.service.receivers.MiuiPushMessageReceiver";
+    private static final String KEEP_ALIVE_LISTENER =
+            "com.xiaomi.xmsf.push.service.KeepAliveListenerService";
     private static final String PUSH_MESSAGE_HANDLER =
             "com.xiaomi.mipush.sdk.PushMessageHandler";
 
@@ -43,6 +45,17 @@ public class ManifestComponentContractTest {
         assertAttribute(merged, "receiver", PUSH_RECEIVER, "exported", "true");
         assertAttribute(merged, "service", PUSH_MESSAGE_HANDLER, "enabled", "true");
         assertAttribute(merged, "service", PUSH_MESSAGE_HANDLER, "exported", "true");
+    }
+
+    @Test
+    public void keepAliveListenerOptsOutOfEveryNotificationType() throws Exception {
+        Document merged = parse(findMergedManifest());
+
+        assertAttribute(merged, "service", KEEP_ALIVE_LISTENER, "permission",
+                "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE");
+        assertAttribute(merged, "meta-data",
+                "android.service.notification.disabled_filter_types", "value",
+                "conversations|alerting|ongoing|silent");
     }
 
     private static Path findPushDirectory() {

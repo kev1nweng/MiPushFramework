@@ -94,8 +94,10 @@
     <string name="settings_debug_mode">启用调试模式</string>
     <string name="settings_debug_mode_summary">通知中展示调试按钮，打印完整日志</string>
     <string name="settings_show_all_events">事件列表中展示所有事件</string>
-    <string name="settings_start_foreground_service">推送服务保活</string>
-    <string name="settings_start_foreground_service_summary">显示一个前台通知来保活推送服务，可以通过禁用相应通知渠道来隐藏该通知</string>
+    <string name="settings_keep_alive_listener">推送服务保活（通知使用权）</string>
+    <string name="settings_keep_alive_listener_summary">推荐。借助通知使用权避免推送服务被系统冻结，不显示常驻通知，也不接收任何通知内容</string>
+    <string name="settings_start_foreground_service">推送服务保活（前台通知）</string>
+    <string name="settings_start_foreground_service_summary">通知使用权不起作用时的备用方式：显示一个前台通知来保活推送服务，可以通过禁用相应通知渠道来隐藏该通知</string>
     <string name="settings_alarm_schedule_policy">息屏闹钟策略</string>
     <string name="settings_alarm_schedule_exact">可使用精确唤醒，优先保证消息及时到达。</string>
     <string name="settings_alarm_schedule_inexact">正在使用省电的非精确回退；点按可检查精确闹钟权限。</string>
