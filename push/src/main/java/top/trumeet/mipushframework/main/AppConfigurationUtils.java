@@ -18,7 +18,6 @@ import com.xiaomi.xmsf.push.notification.NotificationChannelManager;
 
 import java.util.List;
 
-import top.trumeet.common.Constants;
 import top.trumeet.common.utils.NotificationUtils;
 import top.trumeet.common.utils.Utils;
 import top.trumeet.mipush.provider.entities.RegisteredApplication;
@@ -111,7 +110,7 @@ public class AppConfigurationUtils {
     }
 
     String getConfigApp() {
-        return NotificationManagerEx.isHooked ? application.getPackageName() : Constants.SERVICE_APP_NAME;
+        return NotificationManagerEx.channelOwner(application.getPackageName());
     }
 
     @NonNull String getNotificationCategoryName(NotificationChannelGroup group) {
@@ -123,7 +122,7 @@ public class AppConfigurationUtils {
     @NonNull List<NotificationChannelGroup> getNotificationChannelGroups() {
         String mipushGroup = NotificationUtils.getGroupIdByPkg(application.getPackageName());
         List<NotificationChannelGroup> groups = NotificationManagerEx.INSTANCE.getNotificationChannelGroups(application.getPackageName());
-        if (NotificationManagerEx.isHooked) {
+        if (getConfigApp().equals(application.getPackageName())) {
             makeMIPushGroupToTopPositions(groups, mipushGroup);
         } else {
             removeAllNonMIPushGroup(groups, mipushGroup);

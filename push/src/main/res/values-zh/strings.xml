@@ -202,6 +202,11 @@
     <string name="settings_notification_permission_request">点按以允许 Android 13 及以上版本显示通知。</string>
     <string name="settings_notification_permission_denied">权限已被拒绝，点按可再次请求。</string>
     <string name="settings_notification_permission_blocked">权限已被禁止，点按打开系统通知设置。</string>
+    <string name="settings_notification_attribution">以原应用的名义显示通知</string>
+    <string name="settings_notification_attribution_on">已启用，通知显示原应用的名称和图标，并遵循它的通知设置。</string>
+    <string name="settings_notification_attribution_needs_permission">需要授权 Shizuku，点按授权。在此之前通知以推送服务的名义显示。</string>
+    <string name="settings_notification_attribution_needs_root">需要 Root，或以 Root 启动的 Shizuku。在此之前通知以推送服务的名义显示。</string>
+    <string name="settings_notification_attribution_unsupported">需要 Android 10 或更高版本。</string>
     <string name="settings_package_visibility">让所有应用都能发现推送服务</string>
     <string name="settings_package_visibility_checking">正在检查…</string>
     <string name="settings_package_visibility_not_required">此系统上所有应用已能发现推送服务。</string>

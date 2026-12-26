@@ -10,6 +10,7 @@ import androidx.annotation.WorkerThread;
 import com.xiaomi.xmsf.BuildConfig;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import rikka.shizuku.Shizuku;
@@ -18,6 +19,7 @@ import rikka.shizuku.Shizuku;
 public final class ShizukuShell {
     private static final int PERMISSION_REQUEST_CODE = 1;
     private static final long CONNECT_TIMEOUT_SECONDS = 10;
+    private static final long DISCONNECT_TIMEOUT_SECONDS = 3;
 
     private ShizukuShell() {
     }
@@ -37,13 +39,24 @@ public final class ShizukuShell {
         }
     }
 
+    static boolean isRoot() {
+        try {
+            return isGranted() && Shizuku.getUid() == 0;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     public static void requestPermission() {
         Shizuku.requestPermission(PERMISSION_REQUEST_CODE);
     }
 
-    /** Requires {@link #isGranted()}. */
+    /**
+     * Requires {@link #isGranted()}. Commands run one at a time, because Shizuku drops a
+     * connection that is requested while the previous service process is still ending.
+     */
     @WorkerThread
-    public static String exec(String command) throws Exception {
+    public static synchronized String exec(String command) throws Exception {
         Shizuku.UserServiceArgs args = new Shizuku.UserServiceArgs(new ComponentName(
                 BuildConfig.APPLICATION_ID, ShizukuShellService.class.getName()))
                 .daemon(false)
@@ -51,6 +64,7 @@ public final class ShizukuShell {
                 .debuggable(BuildConfig.DEBUG)
                 .version(BuildConfig.VERSION_CODE);
         CompletableFuture<IBinder> service = new CompletableFuture<>();
+        CountDownLatch disconnected = new CountDownLatch(1);
         ServiceConnection connection = new ServiceConnection() {
             @Override
             public void onServiceConnected(ComponentName name, IBinder binder) {
@@ -59,6 +73,7 @@ public final class ShizukuShell {
 
             @Override
             public void onServiceDisconnected(ComponentName name) {
+                disconnected.countDown();
             }
         };
         Shizuku.bindUserService(args, connection);
@@ -67,6 +82,7 @@ public final class ShizukuShell {
                     service.get(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)).exec(command);
         } finally {
             Shizuku.unbindUserService(args, connection, true);
+            disconnected.await(DISCONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         }
     }
 }

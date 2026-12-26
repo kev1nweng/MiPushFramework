@@ -34,7 +34,21 @@ object NotificationManagerEx {
         notificationService = invokeHidden(notificationManager, "getService", emptyArray()).value
         packageAttributionSupported = null
         lastCapabilityProbeAt = 0L
+        NotificationDelegate.init(notificationContext)
     }
+
+    /**
+     * Whether the application's notifications go through [NotificationDelegate]. The bridge of a
+     * MIUI-like system takes precedence because it needs no preparation per application.
+     */
+    @JvmStatic
+    fun usesDelegate(packageName: String): Boolean =
+        !supportsPackageAttribution() && NotificationDelegate.isAppointed(packageName)
+
+    /** The package whose system notification settings hold the application's channels. */
+    @JvmStatic
+    fun channelOwner(packageName: String): String =
+        if (isHooked || usesDelegate(packageName)) packageName else notificationContext.packageName
 
     fun notify(
         packageName: String,
@@ -54,8 +68,41 @@ object NotificationManagerEx {
         val postedAsPackage = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             supportsPackageAttribution() &&
             notifyAsPackage(packageName, tag, id, notification)
-        if (!postedAsPackage) {
+        if (!postedAsPackage && !notifyAsDelegate(packageName, tag, id, notification)) {
+            ensureOwnChannel(packageName, notification)
             notificationManager.notify(tag, id, notification)
+        }
+    }
+
+    /** The channel may exist only for the application, and the system drops what has none. */
+    private fun ensureOwnChannel(packageName: String, notification: Notification) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val channelId = notification.channelId ?: return
+        if (notificationManager.getNotificationChannel(channelId) != null) return
+        val original = getNotificationChannel(packageName, channelId)
+        notificationManager.createNotificationChannel(
+            NotificationChannel(
+                channelId, original?.name ?: packageName,
+                original?.importance ?: NotificationManager.IMPORTANCE_DEFAULT,
+            )
+        )
+    }
+
+    private fun notifyAsDelegate(
+        packageName: String, tag: String?, id: Int, notification: Notification
+    ): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !usesDelegate(packageName)) {
+            return false
+        }
+        return try {
+            val target = NotificationDelegate.managerFor(packageName)
+            // The system silently drops a notification whose channel is missing.
+            if (target.getNotificationChannel(notification.channelId) == null) return false
+            target.notify(tag, id, notification)
+            true
+        } catch (e: Exception) {
+            XLog.w("$TAG: unable to notify for $packageName", e)
+            false
         }
     }
 
@@ -124,6 +171,10 @@ object NotificationManagerEx {
     ) {
         XLog.d(TAG, "cancel() called with: packageName = $packageName, tag = $tag, id = $id")
         if (!cancelAsPackage(packageName, tag, id)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && usesDelegate(packageName)) {
+                NotificationDelegate.managerFor(packageName).cancel(tag, id)
+            }
+            // It may have been posted before XMSF became the delegate.
             notificationManager.cancel(tag, id)
         }
     }
@@ -134,9 +185,13 @@ object NotificationManagerEx {
     ) {
         XLog.d(TAG, "createNotificationChannels() called with: packageName = $packageName, channels = $channels")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            if (!createNotificationChannelsAsPackage(packageName, channels)) {
-                notificationManager.createNotificationChannels(channels)
+            if (createNotificationChannelsAsPackage(packageName, channels)) return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && usesDelegate(packageName) &&
+                NotificationDelegate.createChannels(packageName, channels.filterNotNull())
+            ) {
+                return
             }
+            notificationManager.createNotificationChannels(channels)
         }
     }
 
@@ -147,7 +202,9 @@ object NotificationManagerEx {
         XLog.d(TAG, "createNotificationChannels() called with: packageName = $packageName, channelId = $channelId")
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             getNotificationChannelAsPackage(packageName, channelId)
-                ?: notificationManager.getNotificationChannel(channelId)
+                // XMSF may still have a channel with this id from before it became the delegate.
+                ?: (getNotificationChannelsAsDelegate(packageName)
+                    ?: notificationManager.getNotificationChannels()).firstOrNull { it?.id == channelId }
         } else {
             null
         }
@@ -159,6 +216,7 @@ object NotificationManagerEx {
         XLog.d(TAG, "getNotificationChannels() called with: packageName = $packageName")
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             getNotificationChannelsAsPackage(packageName)
+                ?: getNotificationChannelsAsDelegate(packageName)
                 ?: notificationManager.getNotificationChannels()
         } else {
             emptyList()
@@ -171,9 +229,11 @@ object NotificationManagerEx {
     ) {
         XLog.d(TAG, "deleteNotificationChannel() called with: packageName = $packageName, channelId = $channelId")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            if (!deleteNotificationChannelAsPackage(packageName, channelId)) {
-                notificationManager.deleteNotificationChannel(channelId)
+            if (deleteNotificationChannelAsPackage(packageName, channelId)) return
+            if (channelId != null && usesDelegate(packageName)) {
+                NotificationDelegate.deleteChannel(packageName, channelId)
             }
+            notificationManager.deleteNotificationChannel(channelId)
         }
     }
 
@@ -184,9 +244,11 @@ object NotificationManagerEx {
     ) {
         XLog.d(TAG, "createNotificationChannelGroups() called with: packageName = $packageName, groups = $groups")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            if (!createNotificationChannelGroupsAsPackage(packageName, groups)) {
-                notificationManager.createNotificationChannelGroups(groups)
+            if (createNotificationChannelGroupsAsPackage(packageName, groups)) return
+            if (usesDelegate(packageName)) {
+                NotificationDelegate.rememberGroups(packageName, groups.filterNotNull())
             }
+            notificationManager.createNotificationChannelGroups(groups)
         }
     }
 
@@ -208,7 +270,10 @@ object NotificationManagerEx {
     ): List<NotificationChannelGroup?>? {
         XLog.d(TAG, "getNotificationChannelGroups() called with: packageName = $packageName")
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            notificationManager.getNotificationChannelGroups()
+            // A delegate may read the application's channels, but not the names of their groups.
+            getNotificationChannelsAsDelegate(packageName)
+                ?.map { it.group }?.distinct()?.map { NotificationChannelGroup(it, it) }
+                ?: notificationManager.getNotificationChannelGroups()
         } else {
             emptyList()
         }
@@ -282,6 +347,15 @@ object NotificationManagerEx {
         )
         return unwrapList(result.value)
     }
+
+    private fun getNotificationChannelsAsDelegate(
+        packageName: String
+    ): List<NotificationChannel>? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && usesDelegate(packageName)) {
+            NotificationDelegate.managerFor(packageName).notificationChannels
+        } else {
+            null
+        }
 
     @RequiresApi(Build.VERSION_CODES.O)
     private fun createNotificationChannelGroupsAsPackage(
@@ -463,7 +537,8 @@ object NotificationManagerEx {
             val attributed = if (uid == null) HiddenCallResult(false, null) else {
                 invokeService("areNotificationsEnabledForPackage", arrayOf(packageName, uid))
             }
-            (attributed.value as? Boolean) ?: notificationManager.areNotificationsEnabled()
+            (attributed.value as? Boolean)
+                ?: (usesDelegate(packageName) || notificationManager.areNotificationsEnabled())
         } else {
             true
         }

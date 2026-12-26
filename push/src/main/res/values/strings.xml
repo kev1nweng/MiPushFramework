@@ -234,6 +234,11 @@ Please grant the <b>Run in the background or wake up</b> permissions.
     <string name="settings_notification_permission_request">Tap to allow notifications on Android 13 or later.</string>
     <string name="settings_notification_permission_denied">Permission was denied. Tap to ask again.</string>
     <string name="settings_notification_permission_blocked">Permission is blocked. Tap to open system notification settings.</string>
+    <string name="settings_notification_attribution">Show notifications as the original app</string>
+    <string name="settings_notification_attribution_on">On. Notifications show the app\'s own name and icon, and follow its notification settings.</string>
+    <string name="settings_notification_attribution_needs_permission">Tap to allow Shizuku. Until then, notifications appear as the push service.</string>
+    <string name="settings_notification_attribution_needs_root">Needs root, or Shizuku started with root. Until then, notifications appear as the push service.</string>
+    <string name="settings_notification_attribution_unsupported">Needs Android 10 or later.</string>
     <string name="settings_package_visibility">Let all apps find the push service</string>
     <string name="settings_package_visibility_checking">Checking…</string>
     <string name="settings_package_visibility_not_required">All apps can already find it on this system.</string>

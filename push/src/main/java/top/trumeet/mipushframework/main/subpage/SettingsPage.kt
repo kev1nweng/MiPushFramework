@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -56,6 +57,7 @@ import top.trumeet.mipushframework.utils.NotificationPermissionController
 import top.trumeet.mipushframework.utils.NotificationPermissionPolicy
 import top.trumeet.mipushframework.utils.PackageVisibilityController
 import top.trumeet.mipushframework.utils.PackageVisibilityPolicy
+import top.trumeet.mipushframework.utils.PrivilegedShell
 import top.trumeet.mipushframework.utils.ShizukuShell
 import top.trumeet.ui.theme.Theme
 import top.yukonga.miuix.kmp.basic.Surface
@@ -132,6 +134,7 @@ private fun ServiceConfigurationBlock() {
 
         NotificationPermissionItem()
         PackageVisibilityItem()
+        NotificationAttributionItem()
         SetConfigurationsDirectory {
             diagnosticsRefreshToken += 1
         }
@@ -201,6 +204,54 @@ private fun NotificationPermissionItem() {
     }
 }
 
+/** Changes whenever Shizuku starts, stops, or answers a permission request. */
+@Composable
+private fun shizukuChanges(): Int {
+    var changes by remember { mutableStateOf(0) }
+    DisposableEffect(Unit) {
+        // Shizuku hands over its binder some time after this process starts.
+        val onReceived = Shizuku.OnBinderReceivedListener { changes++ }
+        val onDead = Shizuku.OnBinderDeadListener { changes++ }
+        val onPermissionResult = Shizuku.OnRequestPermissionResultListener { _, _ -> changes++ }
+        Shizuku.addBinderReceivedListener(onReceived)
+        Shizuku.addBinderDeadListener(onDead)
+        Shizuku.addRequestPermissionResultListener(onPermissionResult)
+        onDispose {
+            Shizuku.removeBinderReceivedListener(onReceived)
+            Shizuku.removeBinderDeadListener(onDead)
+            Shizuku.removeRequestPermissionResultListener(onPermissionResult)
+        }
+    }
+    return changes
+}
+
+/** Notifications belong to their applications as soon as root is available; nothing to turn on. */
+@Composable
+private fun NotificationAttributionItem() {
+    var summary by remember { mutableStateOf(R.string.settings_package_visibility_checking) }
+    var needsPermission by remember { mutableStateOf(false) }
+
+    LaunchedEffect(shizukuChanges()) {
+        withContext(Dispatchers.IO) {
+            needsPermission = PrivilegedShell.needsShizukuPermission()
+            summary = when {
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ->
+                    R.string.settings_notification_attribution_unsupported
+                PrivilegedShell.isRoot() -> R.string.settings_notification_attribution_on
+                needsPermission -> R.string.settings_notification_attribution_needs_permission
+                else -> R.string.settings_notification_attribution_needs_root
+            }
+        }
+    }
+
+    SettingsItem(
+        title = stringResource(R.string.settings_notification_attribution),
+        summary = stringResource(summary),
+    ) {
+        if (needsPermission) ShizukuShell.requestPermission()
+    }
+}
+
 /**
  * Lets applications that cannot see XMSF find it, so that they register here instead of keeping
  * their own push connection.
@@ -211,24 +262,9 @@ private fun PackageVisibilityItem() {
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<PackageVisibilityPolicy.Status?>(null) }
     var applying by remember { mutableStateOf(false) }
-    var refreshToken by remember { mutableStateOf(0) }
 
-    LaunchedEffect(refreshToken) {
+    LaunchedEffect(shizukuChanges()) {
         status = withContext(Dispatchers.IO) { PackageVisibilityController.status(context) }
-    }
-    DisposableEffect(Unit) {
-        // Shizuku hands over its binder some time after this process starts.
-        val onReceived = Shizuku.OnBinderReceivedListener { refreshToken++ }
-        val onDead = Shizuku.OnBinderDeadListener { refreshToken++ }
-        val onPermissionResult = Shizuku.OnRequestPermissionResultListener { _, _ -> refreshToken++ }
-        Shizuku.addBinderReceivedListener(onReceived)
-        Shizuku.addBinderDeadListener(onDead)
-        Shizuku.addRequestPermissionResultListener(onPermissionResult)
-        onDispose {
-            Shizuku.removeBinderReceivedListener(onReceived)
-            Shizuku.removeBinderDeadListener(onDead)
-            Shizuku.removeRequestPermissionResultListener(onPermissionResult)
-        }
     }
 
     val title = stringResource(R.string.settings_package_visibility)

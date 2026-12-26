@@ -80,7 +80,6 @@ public class NotificationController {
     private static final Logger logger = XLog.tag("NotificationController").build();
 
     private static final String NOTIFICATION_LARGE_ICON = "mipush_notification";
-    private static final String NOTIFICATION_SMALL_ICON = "mipush_small_notification";
     private static final int NOTIFICATION_LARGE_ICON_DP = 64;
     private static final int MIN_NOTIFICATION_LARGE_ICON_PX = 64;
     private static final int MAX_NOTIFICATION_LARGE_ICON_PX = 256;
@@ -560,6 +559,10 @@ public class NotificationController {
                 }
             }
 
+            if (NotificationManagerEx.usesDelegate(packageName)) {
+                // The system already shows the application's icon.
+                return;
+            }
             Bitmap applicationIcon = Global.IconCache().getRawIconBitmap(context, packageName);
             if (applicationIcon != null && !applicationIcon.isRecycled()) {
                 Bitmap boundedIcon = prepareLargeIconForNotification(
@@ -1481,7 +1484,7 @@ public class NotificationController {
             return;
         }
         int largeIconId = getIconId(context, packageName, NOTIFICATION_LARGE_ICON);
-        int smallIconId = getIconId(context, packageName, NOTIFICATION_SMALL_ICON);
+        int smallIconId = SmallIconFinder.find(pkgContext);
 
         if (largeIconId > 0) {
             notificationBuilder.setLargeIcon(BitmapFactory.decodeResource(pkgContext.getResources(), largeIconId));
@@ -1545,6 +1548,10 @@ public class NotificationController {
             return;
         }
         if (text == null) {
+            if (NotificationManagerEx.usesDelegate(packageName)) {
+                // The system already shows the application's name.
+                return;
+            }
             text = Global.ApplicationNameCache().getAppName(context, packageName);
         }
         int color = localBuilder.getColor();
@@ -1607,7 +1614,6 @@ public class NotificationController {
         NotificationCompat.BigTextStyle style = new NotificationCompat.BigTextStyle();
         style.bigText(description);
         style.setBigContentTitle(title);
-        style.setSummaryText(description);
         localBuilder.setStyle(style);
         // BigTextStyle's expanded title is not guaranteed to populate the
         // standard EXTRA_TITLE/EXTRA_TEXT fields on every AndroidX/MIUI build.
