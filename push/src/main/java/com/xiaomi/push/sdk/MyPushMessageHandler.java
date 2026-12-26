@@ -102,6 +102,9 @@ public class MyPushMessageHandler extends IntentService {
             logger.e("cancelNotification", e);
         }
         CustomConfiguration custom = XMPushUtils.getConfiguration(container);
+        if (NotificationController.isLive(container, notificationId)) {
+            return;
+        }
 
         NotificationController.cancel(context, container,
                 notificationId, notificationGroup, custom.clearGroup(false));

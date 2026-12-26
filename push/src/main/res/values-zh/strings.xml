@@ -207,6 +207,12 @@
     <string name="settings_notification_attribution_needs_permission">需要授权 Shizuku，点按授权。在此之前通知以推送服务的名义显示。</string>
     <string name="settings_notification_attribution_needs_root">需要 Root，或以 Root 启动的 Shizuku。在此之前通知以推送服务的名义显示。</string>
     <string name="settings_notification_attribution_unsupported">需要 Android 10 或更高版本。</string>
+    <string name="settings_live_updates">应用的实时通知</string>
+    <string name="settings_live_updates_summary">让应用以为本机支持澎湃 OS 的焦点通知，并把它们转换成 Android 原生的实时通知。更改后请重启对应的应用。</string>
+    <string name="settings_live_updates_needs_permission">需要先授权 Shizuku，点按授权。</string>
+    <string name="settings_live_updates_needs_shell">需要 Root 或 Shizuku。</string>
+    <string name="settings_live_updates_failed">无法更改此设置</string>
+    <string name="xposed_description">把澎湃 OS 的焦点通知转换成 Android 原生的实时通知（需要 Android 16 或更高版本）</string>
     <string name="settings_package_visibility">让所有应用都能发现推送服务</string>
     <string name="settings_package_visibility_checking">正在检查…</string>
     <string name="settings_package_visibility_not_required">此系统上所有应用已能发现推送服务。</string>

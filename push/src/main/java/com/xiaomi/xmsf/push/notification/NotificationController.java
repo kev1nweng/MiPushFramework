@@ -38,6 +38,9 @@ import com.elvishew.xlog.XLog;
 import com.nihility.Global;
 import com.nihility.XMPushUtils;
 import com.nihility.notification.NotificationManagerEx;
+import com.nihility.notification.live.FocusTemplate;
+import com.nihility.notification.live.LiveUpdate;
+import com.nihility.notification.live.LiveUpdates;
 import com.xiaomi.push.service.MyNotificationIconHelper;
 import com.xiaomi.push.service.MyMIPushNotificationHelper;
 import com.xiaomi.xmpush.thrift.PushMetaInfo;
@@ -57,8 +60,10 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -87,6 +92,11 @@ public class NotificationController {
     private static final String FOCUS_PARAM = "miui.focus.param";
     private static final String FOCUS_PARAM_CUSTOM = "miui.focus.param.custom";
     private static final String FOCUS_PICTURES = "miui.focus.pics";
+    private static final String EXTRA_LIVE_SEQUENCE = "mipush.live.sequence";
+    private static final String EXTRA_LIVE_TOKEN = "mipush.live.token";
+    private static final long LATE_PICTURES_DELAY_SECONDS = 5;
+    private static final ScheduledExecutorService LATE_PICTURES =
+            Executors.newSingleThreadScheduledExecutor();
     private static final long FOCUS_PROTOCOL_CACHE_TTL_MILLIS = 5 * 60 * 1000L;
     private static final FocusProtocolSupportCache FOCUS_PROTOCOL_SUPPORT_CACHE =
             new FocusProtocolSupportCache(FOCUS_PROTOCOL_CACHE_TTL_MILLIS);
@@ -145,7 +155,7 @@ public class NotificationController {
         // grouping.  It has no application focus payload of its own; processing
         // the source message again here would duplicate extras and image work.
         notify(context, groupId.hashCode(), packageName, getNotificationTag(packageName),
-                builder, metaInfo, false, false, null);
+                builder, metaInfo, false, false, null, null);
     }
 
     @RequiresApi(api = Build.VERSION_CODES.M)
@@ -192,9 +202,20 @@ public class NotificationController {
         notificationBuilder.setPriority(Notification.PRIORITY_HIGH);
 
         boolean attemptFocus = shouldAttachFocusExtras(context, metaInfo);
+        String notificationTag = getNotificationTag(packageName);
+        LiveUpdate live = attemptFocus ? null : getLiveUpdate(metaInfo);
+        if (live != null) {
+            if (live.getCancel()) {
+                getNotificationManagerEx().cancel(packageName, notificationTag, notificationId);
+                return;
+            }
+            if (isOutdated(live, findActive(packageName, notificationTag, notificationId))) {
+                return;
+            }
+        }
         FocusNotificationSafety.PortableFocusData portableFocus =
                 getPortableFocusData(metaInfo);
-        boolean usePortableFocus = !attemptFocus
+        boolean usePortableFocus = live != null ? live.getOngoing() : !attemptFocus
                 && portableFocus.hasProgress()
                 && portableFocus.isFoodDeliveryTimeline();
         if (usePortableFocus) {
@@ -203,7 +224,7 @@ public class NotificationController {
             // channel preferences.
             applyPortableFocusChannel(context, packageName, notificationBuilder);
         }
-        if (!attemptFocus) {
+        if (!attemptFocus && live == null) {
             applyPortableFocusPresentation(portableFocus, notificationBuilder);
         }
         if (attemptFocus || usePortableFocus) {
@@ -225,7 +246,6 @@ public class NotificationController {
             }
         }
 
-        String notificationTag = getNotificationTag(packageName);
         Notification notification = FocusNotificationSafety.deliverWithSingleFallback(
                 packageName,
                 notificationTag,
@@ -250,10 +270,55 @@ public class NotificationController {
                     }
                     return notify(context, deliveryId, deliveryPackage, deliveryTag,
                             notificationBuilder, metaInfo, true, includeFocusExtras,
-                            portableFocus);
+                            portableFocus, live);
                 });
 
         updateSummaryNotification(context, metaInfo, packageName, notification.getGroup());
+    }
+
+    /** The focus payload if this Android version has Live Updates to show it with. */
+    @Nullable
+    private static LiveUpdate getLiveUpdate(@Nullable PushMetaInfo metaInfo) {
+        if (metaInfo == null || !LiveUpdates.isSupported()) {
+            return null;
+        }
+        try {
+            return FocusTemplate.INSTANCE.parse(
+                    XMPushUtils.getConfiguration(metaInfo).focusParam(null));
+        } catch (Throwable error) {
+            logger.w("Unable to parse focus payload", error);
+            return null;
+        }
+    }
+
+    /** Pushes can overtake each other, so senders number the updates of one order. */
+    private static boolean isOutdated(LiveUpdate live, @Nullable Notification shown) {
+        return shown != null && live.getSequence() != null
+                && shown.extras.getLong(EXTRA_LIVE_SEQUENCE, Long.MIN_VALUE) > live.getSequence();
+    }
+
+    @Nullable
+    private static Notification findActive(String packageName, String tag, int id) {
+        StatusBarNotification[] active =
+                getNotificationManagerEx().getActiveNotifications(packageName);
+        if (active != null) {
+            for (StatusBarNotification shown : active) {
+                if (shown != null && shown.getId() == id && TextUtils.equals(shown.getTag(), tag)
+                        && packageName.equals(shown.getNotification().extras
+                        .getString("target_package"))) {
+                    return shown.getNotification();
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Whether the notification follows something that is not over when the user taps it. */
+    public static boolean isLive(XmPushActionContainer container, int notificationId) {
+        Notification shown = findActive(
+                MyMIPushNotificationHelper.getNotificationTargetPackage(container),
+                getNotificationTag(container), notificationId);
+        return shown != null && LiveUpdates.isLive(shown);
     }
 
     /**
@@ -477,7 +542,8 @@ public class NotificationController {
             String notificationTag, NotificationCompat.Builder notificationBuilder,
             PushMetaInfo metaInfo,
             boolean includeOfficialMetadata, boolean includeFocusExtras,
-            @Nullable FocusNotificationSafety.PortableFocusData portableFocus) {
+            @Nullable FocusNotificationSafety.PortableFocusData portableFocus,
+            @Nullable LiveUpdate live) {
         // Make the behavior consistent with official MIUI
         Bundle extras = new Bundle();
         extras.putString("target_package", packageName);
@@ -511,7 +577,7 @@ public class NotificationController {
                 ensureReadableStandardContent(context, packageName, notificationBuilder,
                 metaInfo, configuration);
 
-        if (!includeFocusExtras) {
+        if (!includeFocusExtras && live == null) {
             applyPortableFocusRemoteViews(
                     context, notificationBuilder, portableFocus, resolvedContent);
         }
@@ -521,10 +587,77 @@ public class NotificationController {
         }
 
         notificationBuilder.setAutoCancel(true);
+        if (live != null) {
+            return notifyLive(context, notificationId, packageName, notificationTag,
+                    notificationBuilder, configuration, live);
+        }
         Notification notification = notificationBuilder.build();
         applyTargetPackage(context, notification, packageName);
         getNotificationManagerEx().notify(
                 packageName, notificationTag, notificationId, notification);
+        return notification;
+    }
+
+    private static Notification notifyLive(
+            Context context, int notificationId, String packageName, String notificationTag,
+            NotificationCompat.Builder notificationBuilder, CustomConfiguration configuration,
+            LiveUpdate live) {
+        Map<String, String> urls = configuration.focusNotificationPayload().downloadPictureUrls();
+        Bundle pictures = urls.isEmpty() ? new Bundle()
+                : FocusIconApi23.downloadPictures(context, urls);
+        Notification notification =
+                buildLive(context, packageName, notificationBuilder, live, pictures);
+        getNotificationManagerEx().notify(
+                packageName, notificationTag, notificationId, notification);
+
+        int loaded = countPictures(pictures);
+        if (loaded < urls.size()) {
+            // The downloads continue in the background, so add the pictures once they are there.
+            LATE_PICTURES.schedule(() -> {
+                Notification shown = findActive(packageName, notificationTag, notificationId);
+                if (shown == null || shown.extras.getLong(EXTRA_LIVE_TOKEN)
+                        != notification.extras.getLong(EXTRA_LIVE_TOKEN)) {
+                    return;
+                }
+                Bundle late = FocusIconApi23.downloadPictures(context, urls);
+                if (countPictures(late) > loaded) {
+                    notificationBuilder.setOnlyAlertOnce(true);
+                    getNotificationManagerEx().notify(packageName, notificationTag, notificationId,
+                            buildLive(context, packageName, notificationBuilder, live, late));
+                }
+            }, LATE_PICTURES_DELAY_SECONDS, TimeUnit.SECONDS);
+        }
+        return notification;
+    }
+
+    /** A picture that could not be downloaded has a key without a value. */
+    private static int countPictures(Bundle pictures) {
+        int count = 0;
+        for (String key : pictures.keySet()) {
+            if (pictures.getParcelable(key) != null) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static Notification buildLive(
+            Context context, String packageName, NotificationCompat.Builder notificationBuilder,
+            LiveUpdate live, Bundle pictures) {
+        Notification notification = notificationBuilder.build();
+        try {
+            notification.extras.putBundle(FOCUS_PICTURES, pictures);
+            notification = LiveUpdates.convert(context, notification, live, packageName);
+        } catch (Throwable error) {
+            logger.w("Unable to show the focus payload as a live update", error);
+            notification = notificationBuilder.build();
+        }
+        stripFocusNotificationExtras(notification.extras);
+        if (live.getSequence() != null) {
+            notification.extras.putLong(EXTRA_LIVE_SEQUENCE, live.getSequence());
+        }
+        notification.extras.putLong(EXTRA_LIVE_TOKEN, SystemClock.elapsedRealtimeNanos());
+        applyTargetPackage(context, notification, packageName);
         return notification;
     }
 
@@ -1578,16 +1711,32 @@ public class NotificationController {
         PushMetaInfo metaInfo = new PushMetaInfo();
         Map<String, String> extras = new HashMap<>();
         try {
-            org.json.JSONObject json = new org.json.JSONObject();
-            json.put("ticker", "MiPush Framework");
-            json.put("title", title);
-            json.put("description", description);
-            extras.put(FOCUS_PARAM, json.toString());
+            String picture = "miui.focus.pic_0";
+            org.json.JSONObject param = new org.json.JSONObject()
+                    .put("ticker", "MiPush Framework")
+                    .put("updatable", true)
+                    .put("reopen", "reopen")
+                    .put("timeout", 10)
+                    .put("baseInfo", new org.json.JSONObject()
+                            .put("type", 2)
+                            .put("title", title)
+                            .put("content", description))
+                    .put("progressInfo", new org.json.JSONObject()
+                            .put("progress", 40)
+                            .put("colorProgress", "#FF8514")
+                            .put("picForward", picture)
+                            .put("picMiddle", picture)
+                            .put("picEnd", picture))
+                    .put("param_island", new org.json.JSONObject()
+                            .put("bigIslandArea", new org.json.JSONObject()
+                                    .put("textInfo", new org.json.JSONObject()
+                                            .put("title", "MiPush"))));
+            extras.put(FOCUS_PARAM, new org.json.JSONObject().put("param_v2", param).toString());
         } catch (org.json.JSONException e) {
             logger.e("Failed to construct focus JSON", e);
         }
         extras.put("miui.focus.pic_0",
-                "https://raw.githubusercontent.com/SherlockChiang/MiPushFramework/7e2eb27ef86a4ea29d4791a82dd5a557b7f14b62/art/ic_launcher-web.png");
+                "android.resource://" + context.getPackageName() + "/" + R.mipmap.ic_launcher);
         metaInfo.setExtra(extras);
         test(context, packageName, title, description, metaInfo,
                 nextMockNotificationId());

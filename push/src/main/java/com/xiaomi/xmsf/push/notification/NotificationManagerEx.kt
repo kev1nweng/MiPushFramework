@@ -11,6 +11,7 @@ import android.os.UserHandle
 import android.service.notification.StatusBarNotification
 import androidx.annotation.RequiresApi
 import com.elvishew.xlog.XLog
+import com.nihility.notification.live.LiveUpdates
 
 object NotificationManagerEx {
     private const val TAG = "NotificationManagerEx"
@@ -98,6 +99,7 @@ object NotificationManagerEx {
             val target = NotificationDelegate.managerFor(packageName)
             // The system silently drops a notification whose channel is missing.
             if (target.getNotificationChannel(notification.channelId) == null) return false
+            LiveUpdates.withdrawRequest(notification)
             target.notify(tag, id, notification)
             true
         } catch (e: Exception) {

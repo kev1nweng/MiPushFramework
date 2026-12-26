@@ -41,6 +41,7 @@ import rikka.shizuku.Shizuku
 import com.nihility.Global
 import com.nihility.InternalMessenger
 import com.xiaomi.push.service.XMPushServiceMessenger
+import com.nihility.notification.live.FocusSupport
 import com.xiaomi.xmsf.R
 import com.xiaomi.xmsf.SettingUtils
 import com.xiaomi.xmsf.push.utils.ConfigurationDiagnosticsSnapshot
@@ -135,6 +136,7 @@ private fun ServiceConfigurationBlock() {
         NotificationPermissionItem()
         PackageVisibilityItem()
         NotificationAttributionItem()
+        if (remember { FocusSupport.isAvailable(context) }) LiveUpdatesItem()
         SetConfigurationsDirectory {
             diagnosticsRefreshToken += 1
         }
@@ -249,6 +251,54 @@ private fun NotificationAttributionItem() {
         summary = stringResource(summary),
     ) {
         if (needsPermission) ShizukuShell.requestPermission()
+    }
+}
+
+/** Whether applications may assume that this device shows Xiaomi's focus notifications. */
+@Composable
+private fun LiveUpdatesItem() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var on by remember { mutableStateOf(FocusSupport.isOn(context)) }
+    var available by remember { mutableStateOf(true) }
+    var needsPermission by remember { mutableStateOf(false) }
+    var applying by remember { mutableStateOf(false) }
+
+    LaunchedEffect(shizukuChanges()) {
+        withContext(Dispatchers.IO) {
+            needsPermission = PrivilegedShell.needsShizukuPermission()
+            available = PrivilegedShell.isAvailable()
+        }
+    }
+
+    SettingsItem(
+        title = stringResource(R.string.settings_live_updates),
+        summary = stringResource(
+            when {
+                needsPermission -> R.string.settings_live_updates_needs_permission
+                !available -> R.string.settings_live_updates_needs_shell
+                else -> R.string.settings_live_updates_summary
+            }
+        ),
+        checked = on,
+    ) {
+        if (needsPermission) {
+            ShizukuShell.requestPermission()
+        } else if (available && !applying) {
+            applying = true
+            scope.launch {
+                val changed = withContext(Dispatchers.IO) {
+                    runCatching { FocusSupport.set(context, !on) }.getOrDefault(false)
+                }
+                applying = false
+                on = FocusSupport.isOn(context)
+                if (!changed) {
+                    Toast.makeText(
+                        context, R.string.settings_live_updates_failed, Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }
+        }
     }
 }
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!--
+            MIUI's own SystemUI has this authority, and Android refuses to install a second
+            application with it. The other variants therefore remain installable there.
+        -->
+        <provider
+                android:name="com.nihility.notification.live.FocusSupportProvider"
+                android:authorities="miui.statusbar.notification.public"
+                android:exported="true" />
+    </application>
+</manifest>

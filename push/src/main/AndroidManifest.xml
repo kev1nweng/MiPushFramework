@@ -17,6 +17,7 @@
             android:protectionLevel="signature|privileged" />
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="com.xiaomi.xms.auth.permission.BIND_AUTH_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
@@ -59,6 +60,14 @@
             tools:ignore="GoogleAppIndexingWarning"
             tools:replace="android:label,android:allowBackup"
             android:forceQueryable="true">
+
+        <!-- Optional LSPosed module, see com.nihility.notification.live.SystemUiHook -->
+        <meta-data android:name="xposedmodule" android:value="true" />
+        <meta-data
+                android:name="xposeddescription"
+                android:value="@string/xposed_description" />
+        <meta-data android:name="xposedminversion" android:value="82" />
+        <meta-data android:name="xposedscope" android:resource="@array/xposed_scope" />
 
 
         <activity
