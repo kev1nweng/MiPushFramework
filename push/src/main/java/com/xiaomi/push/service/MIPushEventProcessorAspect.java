@@ -14,11 +14,15 @@ import com.nihility.XMPushUtils;
 import com.xiaomi.channel.commonutils.reflect.JavaCalls;
 import com.xiaomi.push.service.clientReport.ReportConstants;
 import com.xiaomi.xmpush.thrift.ActionType;
+import com.xiaomi.xmpush.thrift.NotificationType;
 import com.xiaomi.xmpush.thrift.PushMetaInfo;
 import com.xiaomi.xmpush.thrift.XmPushActionContainer;
+import com.xiaomi.xmpush.thrift.XmPushActionNotification;
 import com.xiaomi.xmsf.push.utils.Configurations;
+import com.xiaomi.xmsf.push.utils.RegSecUtils;
 import com.xiaomi.xmsf.utils.ConvertUtils;
 
+import org.apache.thrift.TBase;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.ProceedingJoinPoint;
 
@@ -102,15 +106,35 @@ public class MIPushEventProcessorAspect {
         // real-target configuration, including for wrapper containers.
         AppInfoUtilsAspect.setLastMetaInfo(decorated.metaInfo);
         joinPoint.proceed();
-        if (bypassesAppAliveCheck(container.action)) {
+        if (bypassesAppAliveCheck(container)) {
             return true;
         }
         return AppInfoUtilsAspect.shouldSendBroadcast(pushService, packageName, decorated.metaInfo);
     }
 
-    /** Registration is protocol control traffic; package names never bypass app-alive policy. */
-    static boolean bypassesAppAliveCheck(ActionType action) {
-        return action == ActionType.Registration;
+    /**
+     * Registration is protocol control traffic; package names never bypass app-alive policy.
+     *
+     * <p>An expired registration belongs here too. Without that notice the application keeps using
+     * an id the server rejects and never registers again. The app-alive check cannot stand in for
+     * it, because Android does not tell a user-installed XMSF which other applications run.</p>
+     */
+    static boolean bypassesAppAliveCheck(XmPushActionContainer container) {
+        return container.action == ActionType.Registration
+                || container.action == ActionType.Notification
+                && NotificationType.RegIdExpired.value.equals(notificationType(container));
+    }
+
+    private static String notificationType(XmPushActionContainer container) {
+        try {
+            TBase body = ConvertUtils.getResponseMessageBodyFromContainer(
+                    container, container.isEncryptAction() ? RegSecUtils.getRegSec(container) : null);
+            return body instanceof XmPushActionNotification
+                    ? ((XmPushActionNotification) body).getType() : null;
+        } catch (Throwable e) {
+            logger.w("unable to read notification type", e);
+            return null;
+        }
     }
 
     public void processMIPushMessage(final JoinPoint joinPoint,
