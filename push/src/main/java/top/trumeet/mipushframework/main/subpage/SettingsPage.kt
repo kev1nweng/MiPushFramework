@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -33,7 +34,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import rikka.shizuku.Shizuku
 import com.nihility.Global
 import com.nihility.InternalMessenger
 import com.xiaomi.push.service.XMPushServiceMessenger
@@ -51,6 +54,9 @@ import top.trumeet.mipushframework.main.AdvancedSettingsPage
 import top.trumeet.mipushframework.main.HelpPage
 import top.trumeet.mipushframework.utils.NotificationPermissionController
 import top.trumeet.mipushframework.utils.NotificationPermissionPolicy
+import top.trumeet.mipushframework.utils.PackageVisibilityController
+import top.trumeet.mipushframework.utils.PackageVisibilityPolicy
+import top.trumeet.mipushframework.utils.ShizukuShell
 import top.trumeet.ui.theme.Theme
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
@@ -125,6 +131,7 @@ private fun ServiceConfigurationBlock() {
         }
 
         NotificationPermissionItem()
+        PackageVisibilityItem()
         SetConfigurationsDirectory {
             diagnosticsRefreshToken += 1
         }
@@ -192,6 +199,100 @@ private fun NotificationPermissionItem() {
             else -> NotificationPermissionController.openNotificationSettings(context)
         }
     }
+}
+
+/**
+ * Lets applications that cannot see XMSF find it, so that they register here instead of keeping
+ * their own push connection.
+ */
+@Composable
+private fun PackageVisibilityItem() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf<PackageVisibilityPolicy.Status?>(null) }
+    var applying by remember { mutableStateOf(false) }
+    var refreshToken by remember { mutableStateOf(0) }
+
+    LaunchedEffect(refreshToken) {
+        status = withContext(Dispatchers.IO) { PackageVisibilityController.status(context) }
+    }
+    DisposableEffect(Unit) {
+        // Shizuku hands over its binder some time after this process starts.
+        val onReceived = Shizuku.OnBinderReceivedListener { refreshToken++ }
+        val onDead = Shizuku.OnBinderDeadListener { refreshToken++ }
+        val onPermissionResult = Shizuku.OnRequestPermissionResultListener { _, _ -> refreshToken++ }
+        Shizuku.addBinderReceivedListener(onReceived)
+        Shizuku.addBinderDeadListener(onDead)
+        Shizuku.addRequestPermissionResultListener(onPermissionResult)
+        onDispose {
+            Shizuku.removeBinderReceivedListener(onReceived)
+            Shizuku.removeBinderDeadListener(onDead)
+            Shizuku.removeRequestPermissionResultListener(onPermissionResult)
+        }
+    }
+
+    val title = stringResource(R.string.settings_package_visibility)
+    val summary = stringResource(
+        when (status) {
+            null -> R.string.settings_package_visibility_checking
+            PackageVisibilityPolicy.Status.NOT_REQUIRED ->
+                R.string.settings_package_visibility_not_required
+            PackageVisibilityPolicy.Status.VISIBLE ->
+                R.string.settings_package_visibility_visible
+            PackageVisibilityPolicy.Status.RESTRICTED ->
+                R.string.settings_package_visibility_restricted
+            PackageVisibilityPolicy.Status.NEEDS_SHIZUKU_PERMISSION ->
+                R.string.settings_package_visibility_needs_shizuku_permission
+            PackageVisibilityPolicy.Status.UNKNOWN ->
+                R.string.settings_package_visibility_unknown
+        }
+    )
+
+    SettingsItem(
+        title = title,
+        summary = summary,
+        confirmButton = { dismiss ->
+            if (status == PackageVisibilityPolicy.Status.RESTRICTED) {
+                MiuixActionButton(onClick = {
+                    if (applying) return@MiuixActionButton
+                    applying = true
+                    dismiss()
+                    scope.launch {
+                        // Success replaces this package and ends the process, so reaching the
+                        // next line means that the override was not applied.
+                        val reason = withContext(Dispatchers.IO) {
+                            PackageVisibilityController.makeVisible(context)
+                        }
+                        applying = false
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.settings_package_visibility_failed, reason),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                }) {
+                    Text(stringResource(R.string.settings_package_visibility_apply))
+                }
+            } else if (status == PackageVisibilityPolicy.Status.NEEDS_SHIZUKU_PERMISSION) {
+                MiuixActionButton(onClick = {
+                    dismiss()
+                    ShizukuShell.requestPermission()
+                }) {
+                    Text(stringResource(R.string.settings_package_visibility_grant_shizuku))
+                }
+            } else {
+                MiuixActionButton(onClick = dismiss) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            }
+        },
+        content = {
+            Text(
+                text = stringResource(R.string.settings_package_visibility_details),
+                style = MiuixTheme.textStyles.body2,
+            )
+        },
+    )
 }
 
 @Composable

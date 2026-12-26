@@ -149,6 +149,7 @@ android {
 
 
     buildFeatures {
+        aidl true
         compose true
         buildConfig true
     }
@@ -208,6 +209,10 @@ dependencies {
 
     // The core module that provides APIs to a shell
     implementation "com.github.topjohnwu.libsu:core:5.0.5"
+
+    // Shell access on devices without root
+    implementation 'dev.rikka.shizuku:api:13.1.5'
+    implementation 'dev.rikka.shizuku:provider:13.1.5'
 
     // https://mvnrepository.com/artifact/com.github.promeg/tinypinyin
     implementation 'com.github.promeg:tinypinyin:2.0.3'

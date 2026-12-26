@@ -126,6 +126,15 @@
                     android:resource="@xml/filepaths" />
         </provider>
 
+        <!-- Receives the Shizuku service's binder. Only the shell and the system hold this permission. -->
+        <provider
+                android:name="rikka.shizuku.ShizukuProvider"
+                android:authorities="${applicationId}.shizuku"
+                android:enabled="true"
+                android:exported="true"
+                android:multiprocess="false"
+                android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
         <receiver android:name=".push.service.receivers.BootReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

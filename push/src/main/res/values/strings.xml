@@ -232,6 +232,17 @@ Please grant the <b>Run in the background or wake up</b> permissions.
     <string name="settings_notification_permission_request">Tap to allow notifications on Android 13 or later.</string>
     <string name="settings_notification_permission_denied">Permission was denied. Tap to ask again.</string>
     <string name="settings_notification_permission_blocked">Permission is blocked. Tap to open system notification settings.</string>
+    <string name="settings_package_visibility">Let all apps find the push service</string>
+    <string name="settings_package_visibility_checking">Checking…</string>
+    <string name="settings_package_visibility_not_required">All apps can already find it on this system.</string>
+    <string name="settings_package_visibility_visible">On. All apps can find the push service.</string>
+    <string name="settings_package_visibility_restricted">Off. Some apps cannot find the push service and will not register here. Tap to turn on.</string>
+    <string name="settings_package_visibility_unknown">Root or Shizuku is needed to check and change this. Tap for the adb alternative.</string>
+    <string name="settings_package_visibility_needs_shizuku_permission">Allow the push service to use Shizuku to check and change this.</string>
+    <string name="settings_package_visibility_grant_shizuku">Allow Shizuku</string>
+    <string name="settings_package_visibility_apply">Turn on</string>
+    <string name="settings_package_visibility_failed">Could not turn on: %1$s</string>
+    <string name="settings_package_visibility_details">Since Android 11, an app that does not declare the push service cannot find it. Such apps keep their own push connection and stop receiving messages once closed.\n\nTurning this on reinstalls the push service over itself with root or Shizuku. Your data is kept, and the setting survives updates and reboots. The push service closes and restarts by itself. Afterwards, restart the affected apps.\n\nAny app will be able to tell that the push service is installed, as on MIUI.\n\nWithout either, install the APK from a computer:\nadb install -r --force-queryable xmsf.apk</string>
     <string name="settings_summary_service_advance_setting">Advanced configurations interface</string>
     <string name="settings_configuration_directory">Change configuration directory</string>
     <string name="settings_configuration_diagnostics">Configuration reference check</string>

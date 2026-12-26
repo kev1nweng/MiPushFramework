@@ -200,6 +200,17 @@
     <string name="settings_notification_permission_request">点按以允许 Android 13 及以上版本显示通知。</string>
     <string name="settings_notification_permission_denied">权限已被拒绝，点按可再次请求。</string>
     <string name="settings_notification_permission_blocked">权限已被禁止，点按打开系统通知设置。</string>
+    <string name="settings_package_visibility">让所有应用都能发现推送服务</string>
+    <string name="settings_package_visibility_checking">正在检查…</string>
+    <string name="settings_package_visibility_not_required">此系统上所有应用已能发现推送服务。</string>
+    <string name="settings_package_visibility_visible">已开启，所有应用都能发现推送服务。</string>
+    <string name="settings_package_visibility_restricted">未开启，部分应用发现不了推送服务，不会注册到这里。点按开启。</string>
+    <string name="settings_package_visibility_unknown">需要 Root 或 Shizuku 才能检查和修改。点按查看 adb 方式。</string>
+    <string name="settings_package_visibility_needs_shizuku_permission">需要授权 Shizuku 才能检查和修改，点按授权。</string>
+    <string name="settings_package_visibility_grant_shizuku">授权 Shizuku</string>
+    <string name="settings_package_visibility_apply">开启</string>
+    <string name="settings_package_visibility_failed">开启失败：%1$s</string>
+    <string name="settings_package_visibility_details">从 Android 11 起，没有声明推送服务的应用无法发现它，只能自己维持推送连接，关闭后就收不到消息。\n\n开启时会用 Root 或 Shizuku 将推送服务原地重装一次，数据保留，之后更新和重启都不会失效。推送服务会关闭并自动重新启动，之后请重启受影响的应用。\n\n开启后，任何应用都能知道你安装了推送服务，和 MIUI 上一样。\n\n两者都没有时，可以在电脑上安装 APK：\nadb install -r --force-queryable xmsf.apk</string>
 
     <!-- Settings -->
     <string name="settings_summary_service_advance_setting">进入高级配置界面</string>
