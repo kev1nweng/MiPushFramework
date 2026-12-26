@@ -20,7 +20,7 @@ public class BootReceiver extends BroadcastReceiver {
             if (context == null || !PushControllerUtils.isPrefsEnable(context)) {
                 return;
             }
-            PushServiceDispatcher.dispatchStart(context, false);
+            PushServiceDispatcher.dispatchStartFromExemptBroadcast(context);
             try {
                 new ClientEventDispatcher().notifyServiceStarted(context);
             } catch (Throwable ignored) {

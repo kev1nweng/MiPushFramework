@@ -1,5 +1,8 @@
 package com.xiaomi.xmsf.push.control;
 
+import android.app.ActivityManager.RunningAppProcessInfo;
+import android.os.Build;
+
 /**
  * Pure policy class to evaluate push service starting decisions without Android UI dependencies.
  */
@@ -32,5 +35,16 @@ public class PushServiceStartPolicy {
         return isPersistentForegroundEnabled
                 ? Action.START_FOREGROUND
                 : Action.START_SERVICE;
+    }
+
+    /**
+     * Whether Android lets this process start a service now. Background starts are restricted
+     * since Android 12, except for applications the user exempted from battery optimization.
+     */
+    public static boolean isPlatformStartAllowed(
+            int sdkInt, int processImportance, boolean ignoresBatteryOptimizations) {
+        return sdkInt < Build.VERSION_CODES.S
+                || ignoresBatteryOptimizations
+                || processImportance <= RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE;
     }
 }

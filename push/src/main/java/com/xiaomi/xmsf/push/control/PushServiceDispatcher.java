@@ -5,7 +5,6 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
-import android.os.Process;
 import android.text.TextUtils;
 
 import androidx.core.content.ContextCompat;
@@ -16,13 +15,22 @@ import com.nihility.Global;
 import com.xiaomi.push.service.PushServiceConstants;
 import com.xiaomi.xmsf.utils.ConfigCenter;
 
-import java.util.List;
+import top.trumeet.common.push.PushServiceAccessibility;
 
 public class PushServiceDispatcher {
     private static final Logger logger = XLog.tag(PushServiceDispatcher.class.getSimpleName()).build();
 
     public static PushServiceStartPolicy.Action dispatchStart(Context context, boolean userInitiated) {
         return dispatchIntent(context, null, userInitiated);
+    }
+
+    /**
+     * Start the transport from a receiver of ACTION_BOOT_COMPLETED or ACTION_MY_PACKAGE_REPLACED.
+     * Android temporarily lets the app start services from the background after these
+     * broadcasts, which the process importance does not reflect.
+     */
+    public static PushServiceStartPolicy.Action dispatchStartFromExemptBroadcast(Context context) {
+        return dispatchIntent(context, null, false, true);
     }
 
     /**
@@ -42,6 +50,11 @@ public class PushServiceDispatcher {
      */
     public static PushServiceStartPolicy.Action dispatchIntent(
             Context context, Intent sourceIntent, boolean userInitiated) {
+        return dispatchIntent(context, sourceIntent, userInitiated, false);
+    }
+
+    private static PushServiceStartPolicy.Action dispatchIntent(
+            Context context, Intent sourceIntent, boolean userInitiated, boolean exemptBroadcast) {
         if (context == null) {
             return PushServiceStartPolicy.Action.SKIP;
         }
@@ -50,7 +63,7 @@ public class PushServiceDispatcher {
         boolean serviceRunning = PushControllerUtils.isPushServiceRunning();
         boolean persistentForeground = isPersistentForegroundEnabled(
                 appContext, Global.ConfigCenter());
-        boolean platformAllowed = isPlatformStartAllowed(appContext);
+        boolean platformAllowed = exemptBroadcast || isPlatformStartAllowed(appContext);
 
         PushServiceStartPolicy.Action action = PushServiceStartPolicy.evaluate(
                 masterEnabled,
@@ -83,25 +96,16 @@ public class PushServiceDispatcher {
     }
 
     private static boolean isPlatformStartAllowed(Context context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            return true;
-        }
         try {
-            ActivityManager am = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
-            if (am == null) {
-                return true;
-            }
-            List<ActivityManager.RunningAppProcessInfo> procs = am.getRunningAppProcesses();
-            if (procs != null) {
-                int pid = Process.myPid();
-                for (ActivityManager.RunningAppProcessInfo info : procs) {
-                    if (info.pid == pid) {
-                        return info.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE;
-                    }
-                }
-            }
+            ActivityManager.RunningAppProcessInfo process =
+                    new ActivityManager.RunningAppProcessInfo();
+            ActivityManager.getMyMemoryState(process);
+            return PushServiceStartPolicy.isPlatformStartAllowed(
+                    Build.VERSION.SDK_INT,
+                    process.importance,
+                    PushServiceAccessibility.isInDozeWhiteList(context));
         } catch (Throwable e) {
-            logger.w("Unable to determine process importance", e);
+            logger.w("Unable to determine whether a service start is allowed", e);
         }
         return false;
     }

@@ -1,6 +1,10 @@
 package com.xiaomi.xmsf.push.control;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import android.app.ActivityManager.RunningAppProcessInfo;
 
 import org.junit.Test;
 
@@ -44,6 +48,23 @@ public class PushServiceStartPolicyTest {
                 true, false, false, true, false);
         assertAction(PushServiceStartPolicy.Action.SKIP,
                 true, false, false, false, false);
+    }
+
+    @Test
+    public void backgroundProcessNeedsBatteryExemptionOnAndroid12AndLater() {
+        int background = RunningAppProcessInfo.IMPORTANCE_SERVICE;
+
+        assertFalse(PushServiceStartPolicy.isPlatformStartAllowed(31, background, false));
+        assertTrue(PushServiceStartPolicy.isPlatformStartAllowed(31, background, true));
+        assertTrue(PushServiceStartPolicy.isPlatformStartAllowed(30, background, false));
+    }
+
+    @Test
+    public void foregroundProcessMayAlwaysStart() {
+        assertTrue(PushServiceStartPolicy.isPlatformStartAllowed(
+                36, RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE, false));
+        assertTrue(PushServiceStartPolicy.isPlatformStartAllowed(
+                36, RunningAppProcessInfo.IMPORTANCE_FOREGROUND, false));
     }
 
     private static void assertAction(
