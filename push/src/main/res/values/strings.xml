@@ -244,10 +244,7 @@ Please grant the <b>Run in the background or wake up</b> permissions.
     <string name="settings_live_updates_needs_permission">Tap to allow Shizuku first.</string>
     <string name="settings_live_updates_needs_shell">Needs root or Shizuku.</string>
     <string name="settings_live_updates_failed">Could not change this setting</string>
-    <string name="xposed_description">Shows HyperOS live notifications as Android Live Updates (Android 16 or later)</string>
-    <string-array name="xposed_scope" translatable="false">
-        <item>com.android.systemui</item>
-    </string-array>
+    <string name="xposed_description">Shows HyperOS live notifications as Android Live Updates (select System UI; Android 16 or later). Makes the other selected apps see a Xiaomi phone.</string>
     <string name="settings_package_visibility">Let all apps find the push service</string>
     <string name="settings_package_visibility_checking">Checking…</string>
     <string name="settings_package_visibility_not_required">All apps can already find it on this system.</string>

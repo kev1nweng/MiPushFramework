@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What LSPosed recommends to select. System UI gets SystemUiHook, the rest XiaomiIdentityHook. -->
+    <string-array name="xposed_scope" translatable="false">
+        <item>com.android.systemui</item>
+        <item>air.tv.douyu.android</item>
+        <item>cn.com.cmbc.newmbank</item>
+        <item>cn.damai</item>
+        <item>cn.dxy.android.aspirin</item>
+        <item>cn.etouch.ecalendar</item>
+        <item>cn.gov.pbc.dcep</item>
+        <item>cn.gov.tax.its</item>
+        <item>cn.xiaolongonly.andpodsop</item>
+        <item>com.alibaba.android.rimet</item>
+        <item>com.autonavi.minimap</item>
+        <item>com.baidu.netdisk.samsung</item>
+        <item>com.chinamworld.bocmbci</item>
+        <item>com.cib.cibmb</item>
+        <item>com.coolapk.market</item>
+        <item>com.csair.mbp</item>
+        <item>com.ct.client</item>
+        <item>com.dianping.v1</item>
+        <item>com.didi.es.psngr</item>
+        <item>com.eg.android.AlipayGphone</item>
+        <item>com.henzanapp.miaomiaozhe</item>
+        <item>com.htinns</item>
+        <item>com.hungrypanda.waimai</item>
+        <item>com.hupu.games</item>
+        <item>com.jd.jrapp</item>
+        <item>com.jingdong.app.mall</item>
+        <item>com.meitu.meiyancamera</item>
+        <item>com.netease.buff</item>
+        <item>com.netease.cloudmusic</item>
+        <item>com.oppo.store</item>
+        <item>com.ruanmei.ithome</item>
+        <item>com.sankuai.meituan</item>
+        <item>com.sankuai.meituan.enterprise</item>
+        <item>com.sankuai.meituan.takeoutnew</item>
+        <item>com.sdu.didi.psnger</item>
+        <item>com.smile.gifmaker</item>
+        <item>com.ss.android.lark</item>
+        <item>com.ss.android.ugc.aweme</item>
+        <item>com.taobao.idlefish</item>
+        <item>com.taobao.taobao</item>
+        <item>com.tencent.mobileqq</item>
+        <item>com.tencent.qqmusic</item>
+        <item>com.tencent.tim</item>
+        <item>com.tencent.wework</item>
+        <item>com.unionpay</item>
+        <item>com.uu898.uuhavequality</item>
+        <item>com.wuba.zhuanzhuan</item>
+        <item>com.xiachufang</item>
+        <item>com.xunmeng.pinduoduo</item>
+        <item>com.yipiao</item>
+        <item>com.ziroom.ziroomcustomer</item>
+        <item>ctrip.android.view</item>
+        <item>tv.danmaku.bili</item>
+    </string-array>
+</resources>

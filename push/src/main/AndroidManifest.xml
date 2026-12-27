@@ -61,7 +61,7 @@
             tools:replace="android:label,android:allowBackup"
             android:forceQueryable="true">
 
-        <!-- Optional LSPosed module, see com.nihility.notification.live.SystemUiHook -->
+        <!-- Optional LSPosed module, its entry points are listed in assets/xposed_init -->
         <meta-data android:name="xposedmodule" android:value="true" />
         <meta-data
                 android:name="xposeddescription"
