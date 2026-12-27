@@ -33,6 +33,20 @@ class FocusTemplateTest {
     }
 
     @Test
+    fun `finds a chip text that the status bar can show while riding with Amap`() {
+        fun chip(ticker: String, content: String) = FocusTemplate.parse(
+            """{"protocol":1,"scene":"templateRevertProgressScene","ticker":"$ticker",
+               "title":"$ticker","content":"$content","updatable":true}"""
+        )!!.chip
+        assertEquals("9米后右转", chip("9米后右转", "进入天宝路辅路｜高德导航中"))
+        assertEquals("120米右转", chip("120米后右转", "进入天宝路辅路｜高德导航中"))
+        assertEquals("120米", chip("120米后靠右行驶", "进入天宝路辅路｜高德导航中"))
+        assertEquals("直行827米", chip("沿天宝路辅路", "直行827米｜高德导航中"))
+        assertEquals("1.2公里", chip("沿天宝路辅路", "继续直行1.2公里｜高德导航中"))
+        assertNull(chip("沿天宝路辅路", "高德导航中"))
+    }
+
+    @Test
     fun `reads a taxi with a journey bar`() {
         val update = parse(
             """"updatable":true,
@@ -94,8 +108,8 @@ class FocusTemplateTest {
                  "textInfo":{"title":"接驾中"}},$area}}"""
         ).chip
         assertEquals("5分钟", chip(""""textInfo":{"title":"5","content":"分钟"}"""))
-        assertEquals("24% 剩5分钟", chip(""""textInfo":{"frontTitle":"充电中","title":"24%","content":"剩5分钟"}"""))
-        assertEquals("99.9 1.02km", chip(""""fixedWidthDigitInfo":{"digit":"99.9","content":"1.02km"}"""))
+        assertEquals("24%", chip(""""textInfo":{"frontTitle":"充电中","title":"24%","content":"剩5分钟"}"""))
+        assertEquals("99.9", chip(""""fixedWidthDigitInfo":{"digit":"99.9","content":"1.02km"}"""))
         assertEquals("34", chip(""""imageTextInfoRight":{"type":6,"textInfo":{"title":"34"}}"""))
         assertEquals("7%", chip(""""progressTextInfo":{"progressInfo":{"progress":7}}"""))
         assertEquals("接驾中", chip(""""picInfo":{"type":1,"pic":"miui.focus.pic_x"}"""))

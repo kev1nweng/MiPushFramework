@@ -66,8 +66,11 @@ internal object FocusTemplate {
         FocusNotificationSafety.PORTABLE_COURIER_STAGE_PROGRESS / 100f,
     )
 
-    /** About what fits into the status bar, counting a Chinese character as two. */
-    private const val CHIP_WIDTH = 14
+    /**
+     * The status bar hides a text completely if it is wider than 74dp, about 5.2 times its size of
+     * 14sp. This is in tenths of that size, see [width].
+     */
+    private const val CHIP_WIDTH = 52
 
     private val MEASURE = Regex(
         """\d+(\.\d+)?\s*(米|公里|千米|小时|分钟|分|秒|单|号|桌|件|元|%|km|m|min|h)(?![a-zA-Z])"""
@@ -216,9 +219,11 @@ internal object FocusTemplate {
         }
         if (timer != null) return null
         param.text("ticker")?.let { fit(null, it, null) }?.let { return it }
-        val phrases = texts.flatMap { listOf(it.text("title"), it.text("subTitle"), it.text("extraTitle")) }
-        phrases.filterNotNull().firstNotNullOfOrNull { MEASURE.find(it)?.value }?.let { return it }
+        val phrases = listOf(param.text("ticker")) +
+            texts.flatMap { listOf(it.text("title"), it.text("subTitle"), it.text("extraTitle")) }
+        phrases.firstNotNullOfOrNull(::brief)?.let { return it }
         multi?.text("title")?.let { fit(null, it, null) }?.let { return it }
+        texts.firstNotNullOfOrNull { brief(it.text("content")) }?.let { return it }
         // A bar with pictures shows a journey, whose percentage means nothing to the reader.
         return progress?.takeIf { it.tracker == null && it.points.isEmpty() }?.let { "${it.percent}%" }
     }
@@ -236,7 +241,23 @@ internal object FocusTemplate {
         return "$front $withBack".takeIf { front != null && width(it) <= CHIP_WIDTH } ?: withBack
     }
 
-    private fun width(text: String) = text.length + text.count { it.code >= 0x2E80 }
+    /** The part of a longer text that says how far or how long it still is. */
+    private fun brief(text: String?): String? {
+        val measure = MEASURE.find(text ?: return null)?.value ?: return null
+        val part = text.split('｜', '|', '，', '·', ' ').firstOrNull { measure in it }
+        // "100米后右转" is as clear without the third character.
+        return fit(null, part?.replace("${measure}后", measure), null) ?: fit(null, measure, null)
+    }
+
+    private fun width(text: String): Int = text.sumOf {
+        val tenths = when {
+            it.code >= 0x2E80 -> 10
+            it in " .,:|" -> 3
+            it in "%mw" -> 9
+            else -> 6
+        }
+        tenths
+    }
 
     private fun pictures(param: JSONObject, summary: JSONObject?): List<Picture> {
         // Type 1 is the application's own icon, which the system shows anyway.
